@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Relevés de compteurs</title>
+<meta name="claude:search" content="Application de relevés de compteurs pour 200 abonnés. On y saisit commune, date de relevé, référence, numéro de compteur, ancien et nouvel index, et observation ; le volume est calculé automatiquement. Tableau avec recherche, filtre par commune, import et export CSV.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b2430;--mut:#667085;--bd:#d9dee5;--ac:#0b6bcb;--acx:#fff;--bad:#c62828;--ok:#1b7f3b;--hd:#eef2f7;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mut:#9aa6b5;--bd:#303a46;--ac:#4c9aff;--acx:#08111c;--bad:#ff7b72;--ok:#56d364;--hd:#232c37;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mut:#9aa6b5;--bd:#303a46;--ac:#4c9aff;--acx:#08111c;--bad:#ff7b72;--ok:#56d364;--hd:#232c37;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px}.stat span{color:var(--mut);font-size:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+#q{flex:1;min-width:160px}
+.wrap{overflow:auto;max-height:70vh;background:var(--card);border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:1050px}
+th{position:sticky;top:0;background:var(--hd);text-align:left;padding:8px;font-size:12px;border-bottom:1px solid var(--bd);z-index:1;white-space:nowrap}
+td{padding:3px 4px;border-bottom:1px solid var(--bd)}
+td input{width:100%;border:1px solid transparent;background:transparent;padding:5px 6px}
+td input:focus{border-color:var(--ac);background:var(--card);outline:none}
+td.n{width:36px;color:var(--mut);text-align:center}
+td.v{font-weight:600;text-align:right;padding-right:10px;white-space:nowrap}
+td.v.neg{color:var(--bad)}
+.x{border:none;background:none;color:var(--bad);padding:4px 8px}
+.cnt{color:var(--mut);margin:8px 2px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Relevés de compteurs</h1>
+<div class="stats">
+<div class="stat"><b id="s1">0</b><span>Abonnés</span></div>
+<div class="stat"><b id="s2">0</b><span>Relevés saisis</span></div>
+<div class="stat"><b id="s3">0</b><span>Volume total (m³)</span></div>
+<div class="stat"><b id="s4">0</b><span>Anomalies</span></div>
+</div>
+<div class="bar">
+<input id="q" type="search" placeholder="Rechercher (nom, référence, compteur…)">
+<select id="fc"><option value="">Toutes les communes</option></select>
+<button class="p" id="add">+ Ajouter</button>
+<button id="exp">Exporter CSV</button>
+<button id="imp">Importer CSV</button>
+<button id="rst">Réinitialiser</button>
+<input id="file" type="file" accept=".csv,text/csv" hidden>
+</div>
+<div class="wrap"><table>
+<thead><tr><th>#</th><th>Nom</th><th>Commune</th><th>Date de relevé</th><th>Référence</th><th>N° compteur</th><th>Ancien index</th><th>Nouvel index</th><th>Volume</th><th>Observation</th><th></th></tr></thead>
+<tbody id="tb"></tbody></table></div>
+<div class="cnt" id="cnt"></div>
+<script>
+var KEY='releves_v1',F=['nom','commune','date','ref','cpt','ancien','nouveau','obs'];
+var COM=['Chlef','Ténès','Oued Fodda','Boukadir','El Karimia','Ouled Fares','Sobha','Béni Haoua','Taougrite','Abou El Hassan'];
+var rows=[];
+function gen(){var s=42,r=function(){s=(s*1664525+1013904223)%4294967296;return s/4294967296};
+var P=['Ahmed','Mohamed','Karim','Yacine','Amine','Fatima','Amel','Samira','Nadia','Khaled','Omar','Salima','Rachid','Lynda','Walid','Houria'];
+var N=['Benali','Boudiaf','Kaci','Merabet','Hamidi','Zerrouki','Belkacem','Djebbar','Slimani','Haddad','Messaoudi','Cherif','Benmoussa','Taleb','Brahimi'];
+var o=[];for(var i=1;i<=200;i++){var a=Math.floor(100+r()*4900),bad=r()<.05,n=bad?a-Math.floor(1+r()*20):a+Math.floor(r()*60);
+var ob=bad?'Index incohérent':r()<.06?'Compteur illisible':r()<.05?'Fuite suspectée':'RAS';
+o.push({nom:P[Math.floor(r()*P.length)]+' '+N[Math.floor(r()*N.length)],commune:COM[Math.floor(r()*COM.length)],
+date:'2026-12-'+String(1+Math.floor(r()*10)).padStart(2,'0'),ref:'REF-'+String(i).padStart(5,'0'),
+cpt:'CPT-'+String(100000+Math.floor(r()*900000)),ancien:a,nouveau:n,obs:ob})}return o}
+function load(){try{var d=localStorage.getItem(KEY);if(d){rows=JSON.parse(d);return}}catch(e){}rows=gen()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){}}
+function vol(r){var a=parseFloat(r.ancien),n=parseFloat(r.nouveau);return(isNaN(a)||isNaN(n))?null:n-a}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+var tb=document.getElementById('tb');
+function match(r){var q=document.getElementById('q').value.toLowerCase(),c=document.getElementById('fc').value;
+if(c&&r.commune!==c)return false;return !q||F.some(function(f){return String(r[f]).toLowerCase().indexOf(q)>-1})}
+function vcell(r){var v=vol(r);return v===null?'—':v}
+function render(){var h='',k=0;rows.forEach(function(r,i){if(!match(r))return;k++;
+h+='<tr data-i="'+i+'"><td class="n">'+(i+1)+'</td>'+
+'<td><input data-f="nom" value="'+esc(r.nom)+'"></td>'+
+'<td><input data-f="commune" list="cl" value="'+esc(r.commune)+'"></td>'+
+'<td><input data-f="date" type="date" value="'+esc(r.date)+'"></td>'+
+'<td><input data-f="ref" value="'+esc(r.ref)+'"></td>'+
+'<td><input data-f="cpt" value="'+esc(r.cpt)+'"></td>'+
+'<td><input data-f="ancien" type="number" value="'+esc(r.ancien)+'"></td>'+
+'<td><input data-f="nouveau" type="number" value="'+esc(r.nouveau)+'"></td>'+
+'<td class="v'+(vol(r)<0?' neg':'')+'">'+vcell(r)+'</td>'+
+'<td><input data-f="obs" value="'+esc(r.obs)+'"></td>'+
+'<td><button class="x" data-d="'+i+'" title="Supprimer">✕</button></td></tr>'});
+tb.innerHTML=h;document.getElementById('cnt').textContent=k+' ligne(s) affichée(s) sur '+rows.length;stats()}
+function stats(){var t=0,l=0,a=0;rows.forEach(function(r){var v=vol(r);if(v!==null){l++;if(v<0)a++;else t+=v}});
+s1.textContent=rows.length;s2.textContent=l;s3.textContent=t.toLocaleString('fr-FR');s4.textContent=a}
+function communes(){var set={};COM.forEach(function(c){set[c]=1});rows.forEach(function(r){if(r.commune)set[r.commune]=1});
+var l=Object.keys(set).sort(),sel=document.getElementById('fc'),cur=sel.value;
+sel.innerHTML='<option value="">Toutes les communes</option>'+l.map(function(c){return'<option'+(c===cur?' selected':'')+'>'+esc(c)+'</option>'}).join('');
+var dl=document.getElementById('cl');if(!dl){dl=document.createElement('datalist');dl.id='cl';document.body.appendChild(dl)}
+dl.innerHTML=l.map(function(c){return'<option value="'+esc(c)+'">'}).join('')}
+tb.addEventListener('input',function(e){var tr=e.target.closest('tr'),f=e.target.dataset.f;if(!tr||!f)return;
+var r=rows[tr.dataset.i];r[f]=e.target.value;var c=tr.querySelector('.v');c.textContent=vcell(r);c.className='v'+(vol(r)<0?' neg':'');save();stats()});
+tb.addEventListener('click',function(e){var d=e.target.dataset.d;if(d===undefined)return;rows.splice(+d,1);save();communes();render()});
+q.addEventListener('input',render);fc.addEventListener('change',render);
+add.onclick=function(){var n=rows.length+1;rows.push({nom:'',commune:fc.value||COM[0],date:new Date().toISOString().slice(0,10),ref:'REF-'+String(n).padStart(5,'0'),cpt:'',ancien:'',nouveau:'',obs:''});
+save();q.value='';render();var w=document.querySelector('.wrap');w.scrollTop=w.scrollHeight};
+var rt;rst.onclick=function(){if(!rst.dataset.s){rst.dataset.s=1;rst.textContent='Confirmer ?';rt=setTimeout(function(){delete rst.dataset.s;rst.textContent='Réinitialiser'},3000);return}
+clearTimeout(rt);delete rst.dataset.s;rst.textContent='Réinitialiser';rows=gen();save();communes();render()};
+exp.onclick=function(){var H=['Nom','Commune','Date de relevé','Référence','Numéro de compteur','Ancien index','Nouveau index','Volume','Observation'];
+var L=[H.join(';')].concat(rows.map(function(r){var v=vol(r);return[r.nom,r.commune,r.date,r.ref,r.cpt,r.ancien,r.nouveau,v===null?'':v,r.obs].map(function(x){return'"'+String(x).replace(/"/g,'""')+'"'}).join(';')}));
+var csv='\ufeff'+L.join('\n'),C=window.Capacitor;
+if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem&&C.Plugins.Share){
+C.Plugins.Filesystem.writeFile({path:'releves.csv',data:csv,directory:'CACHE',encoding:'utf8'}).then(function(r){return C.Plugins.Share.share({title:'Relevés',url:r.uri})}).catch(function(){});return}
+var b=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='releves.csv';a.click()};
+imp.onclick=function(){file.click()};
+file.onchange=function(){var f=file.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){
+var t=rd.result.replace(/^\ufeff/,'').split(/\r?\n/).filter(Boolean),out=[];
+t.slice(1).forEach(function(l){var s=l.indexOf(';')>-1?';':',',c=l.split(s).map(function(x){return x.replace(/^"|"$/g,'').replace(/""/g,'"')});
+out.push({nom:c[0]||'',commune:c[1]||'',date:c[2]||'',ref:c[3]||'',cpt:c[4]||'',ancien:c[5]||'',nouveau:c[6]||'',obs:c[8]||''})});
+if(out.length){rows=out;save();communes();render()}file.value=''};rd.readAsText(f)};
+load();communes();render();
+</script>
+</body>
+</html>
